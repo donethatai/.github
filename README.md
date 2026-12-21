@@ -139,9 +139,11 @@ Setup:
 1. The App, installed on all repos of donethatai and of heychristoph, with repository
    permissions Dependabot alerts read and write, Administration read and write, Secret
    scanning alerts read, Contents read, Metadata read.
-2. In donethatai, organization variable `SECURITY_BOT_CLIENT_ID` and organization secret
-   `SECURITY_BOT_PRIVATE_KEY`, both available to this repo. Without them, runs fail with
-   "security bot not configured".
+2. In donethatai, organization variable `SECURITY_BOT_CLIENT_ID`, available to this repo.
+3. In this repo, environment `security-bot` with deployment branches limited to `main`, holding
+   secret `SECURITY_BOT_PRIVATE_KEY`. Never an organization or repo secret: a workflow on any
+   branch could read those, and the App has admin write on every repo. Without them, runs fail
+   with "security bot not configured".
 
 ## Pull request template
 
