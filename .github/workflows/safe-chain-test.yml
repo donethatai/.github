@@ -1,0 +1,45 @@
+# Tests .github/actions/safe-chain on every runner OS the repos use, whenever a pull request
+# changes it: the action must install, verify, and block Aikido's malware test package.
+name: Safe Chain test
+
+on:
+  pull_request:
+    paths:
+      - .github/actions/safe-chain/**
+      - .github/workflows/safe-chain-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/safe-chain
+      - name: Malware test package is blocked
+        if: runner.os != 'Windows'
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          if npm install --no-save safe-chain-test; then
+            echo "::error::Safe Chain let the malware test package through"; exit 1
+          fi
+      - name: Malware test package is blocked
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --no-save safe-chain-test
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "::error::Safe Chain let the malware test package through"
+            exit 1
+          }
+          exit 0
