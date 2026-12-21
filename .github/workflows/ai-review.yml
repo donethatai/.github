@@ -1,5 +1,7 @@
 # Required "AI review" status for every donethatai repo. An organization ruleset runs this file
-# from donethatai/.github on every pull request, so the repos hold no copy of it.
+# from donethatai/.github at main on every pull request, so the repos hold no copy of it. Repos
+# outside the organization call it with a short workflow that passes their OPENAI_API_KEY:
+# `uses: donethatai/.github/.github/workflows/ai-review.yml@main`.
 #
 # Rule: this check never passes a commit nobody reviewed. When in doubt it waits; waiting is
 # fixed by re-running the check. Suggestions that would pass more often at the cost of that
@@ -30,14 +32,18 @@
 # on a review older than the last base change, and only passes pull requests into the default
 # branch. After either, re-run this check, push, or close and reopen.
 #
-# pull_request_target runs this file as the ruleset pins it, so a pull request can't change its
-# own gate. The API review checks out the pull request but never builds or runs it, and Codex
+# pull_request_target runs this file from main (or the caller's default branch), so a pull
+# request can't change its own gate. The API review checks out the pull request but never builds or runs it, and Codex
 # reaches the key only through codex-action's proxy. Keep it that way.
 name: AI review
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, edited]
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: false
 
 permissions: {}
 
