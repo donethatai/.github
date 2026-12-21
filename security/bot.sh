@@ -78,9 +78,10 @@ dependabot_settings() { # repo
     *) error "$repo" "couldn't read whether Dependabot alerts are on: HTTP ${code:-?} $(last_error)"; return ;;
   esac
 
+  # GitHub answers 404 here when security updates (or alerts, on a dry run) are off.
   if ! enabled="$(api "repos/$repo/automated-security-fixes" --jq .enabled)"; then
-    if [ "$code" = 404 ] && [ "$DRY_RUN" = true ]; then
-      enabled=false # a dry run left the alerts off, which this read can fail on
+    if grep -q 'HTTP 404' "$work/err"; then
+      enabled=false
     else
       error "$repo" "couldn't read whether Dependabot security updates are on: $(last_error)"
       return
