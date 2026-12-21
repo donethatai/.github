@@ -6,7 +6,7 @@
 # a short workflow (`uses: donethatai/.github/.github/workflows/sast.yml@main`).
 # pull_request_target runs this file from main, so a pull request can't replace the scan. The
 # pull request's files are checked out to be read, never built or run. Its changes to
-# .semgrepignore and .opengrepignore are undone before the scan, and "nosemgrep" comments are
+# .semgrepignore and .opengrepignore files, at any depth, are undone before the scan, and "nosemgrep" comments are
 # ignored, so a pull request can't hide its own findings. Exceptions go in the repo's
 # .semgrepignore on its base branch.
 # The job's own check belongs to the base commit under pull_request_target, so the result is
@@ -63,14 +63,12 @@ jobs:
           cd "$RUNNER_TEMP/head"
           merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
           echo "MERGE_BASE=$merge_base" >>"$GITHUB_ENV"
-          # Undo the pull request's changes to ignore files: they come from the merge base.
-          for f in .semgrepignore .opengrepignore; do
-            if git cat-file -e "$merge_base:$f" 2>/dev/null; then
-              git checkout "$merge_base" -- "$f"
-            else
-              git rm -q --ignore-unmatch -- "$f"
-            fi
-          done
+          # Undo the pull request's changes to ignore files, at any depth: they come from the
+          # merge base.
+          is_ignore_file() { grep -zE '(^|/)\.(semgrep|opengrep)ignore$' || true; }
+          git ls-files -z | is_ignore_file | xargs -0 -r git rm -q --
+          git ls-tree -r -z --name-only "$merge_base" | is_ignore_file \
+            | xargs -0 -r git checkout "$merge_base" --
           # Opengrep's baseline mode needs a clean tree; this local commit is never pushed.
           git commit -q -m "Ignore files from the merge base" || true
 

@@ -8,7 +8,8 @@
 # pull_request_target runs this file from main, so a pull request can't replace the scan. The
 # pull request's files are checked out to be read, never built or run, and no package manager
 # runs. Exceptions go in osv-scanner.toml at the repo's root on its base branch: both scans use
-# that file, so a pull request can't add its own.
+# that file, so a pull request can't add its own. .gitignore is not honoured either, so a pull
+# request can't hide a lockfile; the checkouts hold only tracked files.
 # The job's own check belongs to the base commit under pull_request_target, so the result is
 # posted as the "deps" commit status on the pull request's head.
 name: Dependencies
@@ -84,7 +85,7 @@ jobs:
         run: |
           for side in base head; do
             rc=0
-            "$RUNNER_TEMP/osv-scanner" scan source -r --config "$RUNNER_TEMP/osv-scanner.toml" \
+            "$RUNNER_TEMP/osv-scanner" scan source -r --no-ignore --config "$RUNNER_TEMP/osv-scanner.toml" \
               --offline-vulnerabilities --download-offline-databases \
               --format json --output-file "$RUNNER_TEMP/$side.json" "$RUNNER_TEMP/$side" || rc=$?
             if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 128 ]; then
