@@ -1,0 +1,129 @@
+# "deps" status: fails when a pull request adds a dependency with a known vulnerability.
+# OSV-Scanner reads the lockfiles of the merge base and of the pull request's head against the
+# same copy of the OSV database, and only vulnerabilities the head has and the merge base
+# doesn't count. Vulnerabilities already on the base branch don't block; Dependabot alerts
+# track those, with when each was fixed.
+# Organization rulesets run this file from donethatai/.github at main; other repos call it with
+# a short workflow (`uses: donethatai/.github/.github/workflows/deps.yml@main`).
+# pull_request_target runs this file from main, so a pull request can't replace the scan. The
+# pull request's files are checked out to be read, never built or run, and no package manager
+# runs. Exceptions go in osv-scanner.toml at the repo's root on its base branch: both scans use
+# that file, so a pull request can't add its own. .gitignore is not honoured either, so a pull
+# request can't hide a lockfile; the checkouts hold only tracked files.
+# The job's own check belongs to the base commit under pull_request_target, so the result is
+# posted as the "deps" commit status on the pull request's head.
+name: Dependencies
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  workflow_call:
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  scan:
+    concurrency:
+      group: deps-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Report pending on the pull request's head
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=deps \
+            -f description="Checking the pull request's dependencies" -f target_url="$RUN_URL" >/dev/null
+
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0 # the base branch, with history
+          persist-credentials: false
+
+      # The token reaches this one fetch through the environment, never .git/config or argv.
+      - name: Fetch the pull request's commits
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pull/head"
+
+      - name: Check out the merge base and the pull request's files to read
+        run: |
+          merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          git worktree add --detach "$RUNNER_TEMP/base" "$merge_base"
+          git worktree add --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
+          # The merge base's exceptions apply to both scans.
+          if [ -f "$RUNNER_TEMP/base/osv-scanner.toml" ]; then
+            cp "$RUNNER_TEMP/base/osv-scanner.toml" "$RUNNER_TEMP/osv-scanner.toml"
+          else
+            : >"$RUNNER_TEMP/osv-scanner.toml"
+          fi
+
+      - name: Install OSV-Scanner v2.8.0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" \
+            https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          # Refuse a download that doesn't match the pinned checksum.
+          echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+
+      # Both scans read the same downloaded database, so a vulnerability published between them
+      # can't show up as new. Exit code 1 only means vulnerabilities were found.
+      - name: Scan the merge base and the pull request's head
+        env:
+          OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY: ${{ runner.temp }}/osv-db
+        run: |
+          for side in base head; do
+            rc=0
+            "$RUNNER_TEMP/osv-scanner" scan source -r --no-ignore --config "$RUNNER_TEMP/osv-scanner.toml" \
+              --offline-vulnerabilities --download-offline-databases \
+              --format json --output-file "$RUNNER_TEMP/$side.json" "$RUNNER_TEMP/$side" || rc=$?
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 128 ]; then
+              echo "::error::OSV-Scanner failed on the $side (exit $rc)."
+              exit 1
+            fi
+            # 128: no lockfiles at all.
+            [ -s "$RUNNER_TEMP/$side.json" ] || echo '{"results":[]}' >"$RUNNER_TEMP/$side.json"
+          done
+
+      - name: Fail on vulnerabilities the pull request adds
+        run: |
+          list() {
+            jq -r '.results[]?.packages[]? | . as $p | (.vulnerabilities // [])[]
+              | "\($p.package.ecosystem)\t\($p.package.name)\t\(.id)"' "$1" | sort -u
+          }
+          comm -13 <(list "$RUNNER_TEMP/base.json") <(list "$RUNNER_TEMP/head.json") >"$RUNNER_TEMP/new.tsv"
+          if [ -s "$RUNNER_TEMP/new.tsv" ]; then
+            {
+              echo "New vulnerable dependencies (ecosystem, package, advisory):"
+              echo '```'
+              cat "$RUNNER_TEMP/new.tsv"
+              echo '```'
+              echo "Upgrade to a fixed version, or add a reasoned exception to osv-scanner.toml on the base branch."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "No new vulnerable dependencies."
+
+      - name: Report the result on the pull request's head
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then
+            state=success; description="No new vulnerable dependencies"
+          else
+            state=failure; description="New vulnerable dependency, or the scan didn't finish; see the log"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context=deps \
+            -f description="$description" -f target_url="$RUN_URL" >/dev/null

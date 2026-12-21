@@ -1,0 +1,115 @@
+# "sast" status: scans the code a pull request changes with Opengrep and fails when the pull
+# request adds a high-severity (ERROR) security finding. Findings already on the base branch
+# don't block: Opengrep compares against the merge base. Lower-severity findings are left out;
+# the full rule set is too noisy to gate on.
+# Organization rulesets run this file from donethatai/.github at main; other repos call it with
+# a short workflow (`uses: donethatai/.github/.github/workflows/sast.yml@main`).
+# pull_request_target runs this file from main, so a pull request can't replace the scan. The
+# pull request's files are checked out to be read, never built or run. Its changes to
+# .semgrepignore and .opengrepignore files, at any depth, are undone before the scan, and "nosemgrep" comments are
+# ignored, so a pull request can't hide its own findings. Exceptions go in the repo's
+# .semgrepignore on its base branch.
+# The job's own check belongs to the base commit under pull_request_target, so the result is
+# posted as the "sast" commit status on the pull request's head.
+name: SAST
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  workflow_call:
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  scan:
+    concurrency:
+      group: sast-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Report pending on the pull request's head
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=sast \
+            -f description="Scanning the pull request's changes" -f target_url="$RUN_URL" >/dev/null
+
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0 # the base branch, with history
+          persist-credentials: false
+
+      # The token reaches this one fetch through the environment, never .git/config or argv.
+      - name: Fetch the pull request's commits
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pull/head"
+
+      - name: Check out the pull request's files to read
+        run: |
+          git config user.name scan && git config user.email scan@localhost
+          git worktree add --detach "$RUNNER_TEMP/head" "$HEAD_SHA"
+          cd "$RUNNER_TEMP/head"
+          merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          echo "MERGE_BASE=$merge_base" >>"$GITHUB_ENV"
+          # Undo the pull request's changes to ignore files, at any depth: they come from the
+          # merge base.
+          is_ignore_file() { grep -zE '(^|/)\.(semgrep|opengrep)ignore$' || true; }
+          git ls-files -z | is_ignore_file | xargs -0 -r git rm -q --
+          git ls-tree -r -z --name-only "$merge_base" | is_ignore_file \
+            | xargs -0 -r git checkout "$merge_base" --
+          # Opengrep's baseline mode needs a clean tree; this local commit is never pushed.
+          git commit -q -m "Ignore files from the merge base" || true
+
+      - name: Install Opengrep v2.2.0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/opengrep" \
+            https://github.com/opengrep/opengrep/releases/download/v2.2.0/opengrep_linux_x86
+          # Refuse a download that doesn't match the pinned checksum.
+          echo "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74  $RUNNER_TEMP/opengrep" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/opengrep"
+
+      # Rules are data (YAML patterns), not code. Pinned so a scan is repeatable.
+      - name: Fetch the Opengrep rules
+        run: |
+          git init -q "$RUNNER_TEMP/rules"
+          cd "$RUNNER_TEMP/rules"
+          git fetch -q --depth 1 https://github.com/opengrep/opengrep-rules f1d2b562b414783763fd02a6ed2736eaed622efa
+          git checkout -q FETCH_HEAD
+
+      - name: Scan the pull request's changes
+        run: |
+          configs=()
+          for lang in bash dockerfile generic go html javascript json python terraform typescript yaml; do
+            while IFS= read -r dir; do configs+=(--config "$dir"); done \
+              < <(find "$RUNNER_TEMP/rules/$lang" -type d -name security)
+          done
+          cd "$RUNNER_TEMP/head"
+          # Without a baseline Opengrep would scan everything and block on old findings.
+          test -n "$MERGE_BASE"
+          "$RUNNER_TEMP/opengrep" scan "${configs[@]}" --baseline-commit "$MERGE_BASE" \
+            --disable-nosem --severity ERROR --error --text .
+
+      - name: Report the result on the pull request's head
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then
+            state=success; description="No new high-severity findings"
+          else
+            state=failure; description="New high-severity finding, or the scan didn't finish; see the log"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context=sast \
+            -f description="$description" -f target_url="$RUN_URL" >/dev/null
