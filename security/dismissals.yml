@@ -1,0 +1,192 @@
+# Dependabot alert dismissals for every repo of donethatai and heychristoph. The security bot
+# (.github/workflows/security-bot.yml) applies them daily and on every merge to main.
+#
+# Change this file only by pull request: it gets the AI review and the required checks, and
+# the "dismissals" check validates it. The bot dismisses an alert only while it is open and its
+# package and advisory still match the entry, so a wrong number never dismisses another alert.
+# Remove an entry once its alert is fixed; the bot's results list those as "not open".
+#
+# Fields, all required:
+#   repo      owner/name, owner donethatai or heychristoph
+#   alert     the alert number in that repo
+#   package   the alert's package name
+#   advisory  the alert's GHSA id
+#   reason    fix_started, inaccurate, no_bandwidth, not_used or tolerable_risk
+#   comment   the evidence, at most 280 characters (GitHub's limit); shown on the alert
+#   added     the date the entry was added, YYYY-MM-DD
+
+- repo: donethatai/donethat-electron
+  alert: 15
+  package: tar
+  advisory: GHSA-25mm-r35j-6hgm
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 16
+  package: tar
+  advisory: GHSA-98v3-7xjr-fg83
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 17
+  package: tar
+  advisory: GHSA-3wwj-8j6r-q339
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 18
+  package: tar
+  advisory: GHSA-4pf9-5fpx-xmr6
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 19
+  package: tar
+  advisory: GHSA-6wwr-g865-f46r
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 20
+  package: tar
+  advisory: GHSA-gvrf-jx37-rjv5
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 21
+  package: tar
+  advisory: GHSA-hqgx-p3r3-2cfg
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 22
+  package: tar
+  advisory: GHSA-jmj2-9c5q-vw73
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 23
+  package: tar
+  advisory: GHSA-mhqm-9wj8-w7r4
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 25
+  package: tar
+  advisory: GHSA-72fp-85cc-g945
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 26
+  package: tar
+  advisory: GHSA-7c32-79xj-j3jp
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 27
+  package: tar
+  advisory: GHSA-ffhw-4r4q-5cwv
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 28
+  package: tar
+  advisory: GHSA-mpg7-vg3p-wc3m
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 29
+  package: tar
+  advisory: GHSA-p96f-8xj2-g85p
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 30
+  package: tar
+  advisory: GHSA-qv2w-fc3h-pm27
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 31
+  package: tar
+  advisory: GHSA-rgjp-p5j7-w36x
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 32
+  package: tar
+  advisory: GHSA-wpwg-r92p-fjjh
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 33
+  package: tar
+  advisory: GHSA-9hmx-4f52-v64x
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 34
+  package: tar
+  advisory: GHSA-xm6h-2993-3ch9
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 41
+  package: tar
+  advisory: GHSA-9239-v992-p74f
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 42
+  package: tar
+  advisory: GHSA-343g-5v7x-x325
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
+
+- repo: donethatai/donethat-electron
+  alert: 43
+  package: tar
+  advisory: GHSA-5qxq-cgm8-6j7r
+  reason: not_used
+  comment: "Build-only: tar comes via electron-builder, node-gyp, node-pre-gyp (get-windows), cmake-js (node-llama-cpp). No app code imports tar; node-llama-cpp runs build:never with prebuilt binaries. Fix needs tar 8, blocked upstream."
+  added: 2026-12-21
