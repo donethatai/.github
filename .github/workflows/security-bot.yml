@@ -4,8 +4,9 @@
 # GITHUB_TOKEN can't dismiss alerts or change security settings in other repos.
 # security/bot.sh says what it does per repo. It runs daily, on every merge to main that
 # changes security/ or this file, and by hand (Run workflow, optionally as a dry run).
-# Results: the run's summary, and a "results" artifact (results.json) the weekly Dependabot
-# review reads. The run fails if any repo errored; the other repos are still done.
+# Results: the run's summary, a "results" artifact (results.json), and the same JSON on one
+# "results.json: " line of the job log, which the weekly review reads (cloud agents can read
+# logs, not artifacts). The run fails if any repo errored; the other repos are still done.
 #
 # Setup, in donethatai: organization variable SECURITY_BOT_CLIENT_ID, and secret
 # SECURITY_BOT_PRIVATE_KEY in this repo's "security-bot" environment, whose deployment
@@ -106,6 +107,14 @@ jobs:
           RESULTS: ${{ runner.temp }}/results.json
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: security/bot.sh
+
+      # Also in the log, on one line: cloud agents can read job logs but not artifacts.
+      - name: Print results
+        if: always()
+        env:
+          RESULTS: ${{ runner.temp }}/results.json
+        run: |
+          if [ -f "$RESULTS" ]; then echo "results.json: $(jq -c . "$RESULTS")"; fi
 
       - name: Upload results
         if: always()
