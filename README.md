@@ -114,6 +114,35 @@ than 48 hours. Every job that runs npm ci, npm install or npx adds, after action
 `- uses: donethatai/.github/.github/actions/safe-chain@main`. `safe-chain-test.yml` tests it on
 Linux, macOS and Windows when a pull request changes it. The file's top comment says how it works.
 
+## Security bot
+
+`security-bot.yml` acts as the "security bot" GitHub App, installed on all repos of donethatai
+and heychristoph. Daily, on every merge to main that changes `security/`, and by hand (with an
+optional dry run), on every repo the App can see except archived ones, it:
+
+- turns on Dependabot alerts and Dependabot security updates where they are off;
+- on public repos, turns on secret scanning and push protection where they are off (private
+  repos would need a paid plan);
+- applies the Dependabot alert dismissals in `security/dismissals.yml`.
+
+`security/dismissals.yml` is the one list of dismissals for every repo of both owners: dismiss
+alerts only through it. Each entry names the repo, alert number, package, GHSA id, reason
+and the evidence (at most 280 characters). An alert is dismissed only while it is open and its
+package and GHSA id match, so a wrong number never dismisses another alert. Entries land only
+by pull request here, so they get the AI review and the required checks; the `dismissals`
+check validates the file. The weekly Dependabot review task opens those pull requests, with
+the evidence, and reads each run's `results` artifact: what changed, was dismissed or skipped,
+and every error. A run fails if any repo errored.
+
+Setup:
+
+1. The App, installed on all repos of donethatai and of heychristoph, with repository
+   permissions Dependabot alerts read and write, Administration read and write, Secret
+   scanning alerts read, Contents read, Metadata read.
+2. In donethatai, organization variable `SECURITY_BOT_CLIENT_ID` and organization secret
+   `SECURITY_BOT_PRIVATE_KEY`, both available to this repo. Without them, runs fail with
+   "security bot not configured".
+
 ## Pull request template
 
 `.github/pull_request_template.md` is the default template for every repo in the organization
