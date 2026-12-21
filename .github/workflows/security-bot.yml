@@ -7,8 +7,10 @@
 # Results: the run's summary, and a "results" artifact (results.json) the weekly Dependabot
 # review reads. The run fails if any repo errored; the other repos are still done.
 #
-# Setup, in donethatai: organization variable SECURITY_BOT_CLIENT_ID and organization secret
-# SECURITY_BOT_PRIVATE_KEY, both available to this repo. Without them the run fails with
+# Setup, in donethatai: organization variable SECURITY_BOT_CLIENT_ID, and secret
+# SECURITY_BOT_PRIVATE_KEY in this repo's "security-bot" environment, whose deployment
+# branches are main only. The key is not an organization or repo secret: any branch's workflow
+# could read those, and the App has admin write on every repo. Without them the run fails with
 # "security bot not configured". The App needs: Dependabot alerts read and write,
 # Administration read and write, Secret scanning alerts read, Contents read, Metadata read.
 #
@@ -49,6 +51,8 @@ jobs:
 
   apply:
     if: github.event_name != 'pull_request'
+    # Only main can deploy to this environment, so only main's workflow can read the key.
+    environment: security-bot
     # Runs one at a time; a newer run waits instead of cancelling one halfway.
     concurrency:
       group: security-bot
@@ -62,7 +66,7 @@ jobs:
           HAS_KEY: ${{ secrets.SECURITY_BOT_PRIVATE_KEY != '' }}
         run: |
           if [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
-            echo "::error::security bot not configured: set the donethatai organization variable SECURITY_BOT_CLIENT_ID and secret SECURITY_BOT_PRIVATE_KEY, available to this repo"
+            echo "::error::security bot not configured: set the donethatai organization variable SECURITY_BOT_CLIENT_ID and the security-bot environment secret SECURITY_BOT_PRIVATE_KEY"
             exit 1
           fi
 
