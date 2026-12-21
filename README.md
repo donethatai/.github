@@ -106,6 +106,14 @@ Each repo needs its own `OPENAI_API_KEY` secret (organization secrets don't reac
 public repo needs the Actions policy that allows `pull_request_target` for these two files
 (Settings > Actions > Policies).
 
+## Safe Chain action
+
+`.github/actions/safe-chain` installs the latest [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain),
+so package installs in a job's later steps block known-malicious packages and versions younger
+than 48 hours. Every job that runs npm ci, npm install or npx adds, after actions/setup-node:
+`- uses: donethatai/.github/.github/actions/safe-chain@main`. `safe-chain-test.yml` tests it on
+Linux, macOS and Windows when a pull request changes it. The file's top comment says how it works.
+
 ## Pull request template
 
 `.github/pull_request_template.md` is the default template for every repo in the organization

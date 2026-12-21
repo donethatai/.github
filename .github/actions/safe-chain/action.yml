@@ -1,0 +1,66 @@
+# Aikido Safe Chain (https://github.com/AikidoSec/safe-chain, open source, no account): after this
+# step, npm, npx, yarn, pnpm, bun, pip and uv in the job's later steps download packages through
+# a local proxy that checks every package, deep dependencies included, against Aikido's malware
+# feed and blocks known-malicious ones. It also holds back versions published less than 48 hours
+# ago (the default, kept on purpose; Aikido exempts urgent CVE fixes it has checked), which is
+# when most malicious releases are caught. If the malware list can't be fetched, installs fail.
+#
+# Use it in every job that installs packages, after actions/setup-node and setup-python, before
+# the first install:
+#   - uses: donethatai/.github/.github/actions/safe-chain@main
+# This repo is public, so private repos can use it.
+#
+# Always installs the LATEST Safe Chain release, by design: nothing to pin or bump. The malware
+# feed is fetched live on every run either way. The latest installer carries the checksums of
+# its own release's binaries and refuses a download that doesn't match.
+#
+# --ci / -ci puts shims for the package managers in front of PATH through $GITHUB_PATH, so they
+# take effect from the next step on, including this action's own verify step. That is why it
+# must come after setup-node and setup-python: those prepend their own PATH entries and would
+# otherwise shadow the shims. On Windows the shims are .cmd files, which pwsh and cmd find but
+# Git Bash doesn't, so on Windows install packages from pwsh (the default shell) or cmd.
+name: Safe Chain
+description: Install the latest Aikido Safe Chain so package installs in later steps block known-malicious packages.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Safe Chain
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        curl -fsSL --retry 3 https://github.com/AikidoSec/safe-chain/releases/latest/download/install-safe-chain.sh -o "$RUNNER_TEMP/install-safe-chain.sh"
+        sh "$RUNNER_TEMP/install-safe-chain.sh" --ci
+
+    - name: Install Safe Chain
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $installer = Join-Path $env:RUNNER_TEMP "install-safe-chain.ps1"
+        Invoke-WebRequest "https://github.com/AikidoSec/safe-chain/releases/latest/download/install-safe-chain.ps1" -OutFile $installer -UseBasicParsing
+        & $installer -ci
+
+    # The installer only warns when setup fails, so check that npm now runs through Safe Chain.
+    # Plain npm doesn't know this command and fails.
+    - name: Verify Safe Chain
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        out="$(npm safe-chain-verify 2>&1)" || true
+        echo "$out"
+        case "$out" in
+          *"OK: Safe-chain works"*) ;;
+          *) echo "::error::Safe Chain is not active: npm safe-chain-verify did not print OK"; exit 1 ;;
+        esac
+
+    - name: Verify Safe Chain
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $out = npm safe-chain-verify | Out-String
+        Write-Output $out
+        if ($out -notmatch 'OK: Safe-chain works') {
+          Write-Output "::error::Safe Chain is not active: npm safe-chain-verify did not print OK"
+          exit 1
+        }
+        exit 0
